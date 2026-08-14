@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Meme Madness — Player Draw</title>
+<meta name="description" content="Unofficial community-made Meme Madness Player Draw. Enter your X username and let the draw decide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --black:#0B0B10;
+    --black-2:#151420;
+    --cream:#F4EDDA;
+    --cream-dim:#DCD3B8;
+    --yellow:#FFC72C;
+    --orange:#FF7A1A;
+    --purple:#4B1F91;
+    --purple-2:#7C4DFF;
+    --line:#0B0B10;
+    --common:#9C9791;
+    --rare:#7C4DFF;
+    --epic:#FF7A1A;
+    --legendary:#FFC72C;
+    --radius:14px;
+    --shadow-hard: 6px 6px 0 var(--black);
+    --shadow-hard-sm: 4px 4px 0 var(--black);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--black);
+    color:var(--cream);
+    font-family:'Space Grotesk',system-ui,sans-serif;
+    min-height:100svh;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Anton',sans-serif; letter-spacing:0.5px; text-transform:uppercase; line-height:0.95;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  button{font-family:inherit;}
+  a{color:inherit;}
+
+  /* background texture */
+  .bg-burst{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(circle at 78% 8%, rgba(124,77,255,0.35), transparent 45%),
+      radial-gradient(circle at 10% 85%, rgba(255,199,44,0.12), transparent 40%),
+      var(--black);
+  }
+  .bg-burst::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(244,237,218,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(244,237,218,0.035) 1px, transparent 1px);
+    background-size: 26px 26px;
+    mask-image: radial-gradient(circle at 70% 15%, black, transparent 60%);
+  }
+
+  .wrap{position:relative; z-index:1; max-width:520px; margin:0 auto; min-height:100svh; display:flex; flex-direction:column;}
+
+  /* top disclaimer ribbon */
+  .ribbon{
+    background:var(--yellow);
+    color:var(--black);
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    text-align:center;
+    padding:7px 14px;
+    border-bottom:3px solid var(--black);
+  }
+
+  header.topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 18px 4px;
+  }
+  .brandmark{display:flex; align-items:center; gap:8px;}
+  .brandmark .dot{width:10px;height:10px;background:var(--orange); border:2px solid var(--black); transform:rotate(45deg);}
+  .brandmark span{font-family:'Anton',sans-serif; font-size:15px; letter-spacing:1px;}
+  .tag-fan{
+    font-size:10px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;
+    color:var(--black); background:var(--cream); border:2px solid var(--black);
+    padding:3px 8px; border-radius:20px;
+  }
+  .phase-badge{
+    font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:800; letter-spacing:0.1em;
+    color:var(--black); background:var(--cream-dim); border:2px solid var(--black);
+    padding:4px 9px; border-radius:20px; text-transform:uppercase;
+    display:flex; align-items:center; gap:6px;
+    transition:background-color .2s ease, color .2s ease;
+  }
+  .phase-badge::before{
+    content:""; width:7px; height:7px; border-radius:50%; background:var(--black); flex-shrink:0;
+  }
+  .phase-badge[data-phase="idle"]{background:var(--cream-dim); color:var(--black);}
+  .phase-badge[data-phase="drawing"]{background:var(--orange); color:var(--black);}
+  .phase-badge[data-phase="drawing"]::before{background:var(--black); animation:pulseDot 1s infinite;}
+  .phase-badge[data-phase="revealing"]{background:var(--purple-2); color:var(--cream);}
+  .phase-badge[data-phase="revealing"]::before{background:var(--cream); animation:pulseDot 1s infinite;}
+  .phase-badge[data-phase="complete"]{background:var(--yellow); color:var(--black);}
+  @keyframes pulseDot{0%,100%{opacity:1;} 50%{opacity:0.25;}}
+
+  /* ===== LANDING ===== */
+  #landing{padding:18px 18px 40px; flex:1; display:flex; flex-direction:column;}
+  .hero-panel{
+    background:linear-gradient(160deg, var(--purple) 0%, #2c1466 100%);
+    border:3px solid var(--black);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow-hard);
+    padding:26px 20px 22px;
+    position:relative;
+    overflow:hidden;
+    margin-top:10px;
+  }
+  .hero-panel::after{
+    content:"";
+    position:absolute; right:-30px; top:-30px; width:140px; height:140px;
+    background:radial-gradient(circle, rgba(255,199,44,0.5), transparent 70%);
+  }
+  .kicker{
+    display:inline-block;
+    font-size:11px; font-weight:700; letter-spacing:0.12em;
+    color:var(--black); background:var(--yellow);
+    padding:4px 10px; border:2px solid var(--black); border-radius:3px;
+    transform:rotate(-2deg);
+    margin-bottom:14px;
+  }
+  h1.title{
+    font-size:44px; color:var(--yellow); -webkit-text-stroke:1.5px var(--black);
+    margin:0 0 2px;
+  }
+  h1.title .sub{display:block; color:var(--cream); font-size:38px; -webkit-text-stroke:1.5px var(--black);}
+  .pitch{
+    font-size:15px; color:var(--cream); opacity:0.92; margin:14px 0 2px; max-width:38ch; line-height:1.4;
+  }
+  .pitch b{color:var(--yellow);}
+
+  .stat-strip{
+    display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;
+  }
+  .stat-chip{
+    font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700;
+    background:rgba(0,0,0,0.35); border:1.5px solid rgba(244,237,218,0.4);
+    color:var(--cream); padding:5px 9px; border-radius:20px;
+  }
+
+  .draw-form{margin-top:22px;}
+  label.field-label{
+    display:block; font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--cream-dim); margin-bottom:8px;
+  }
+  .input-row{
+    display:flex; align-items:center;
+    background:var(--cream); border:3px solid var(--black); border-radius:10px;
+    box-shadow:var(--shadow-hard-sm);
+    padding:0 4px 0 14px;
+  }
+  .input-row .at{font-family:'JetBrains Mono',monospace; font-weight:800; color:var(--black); font-size:18px;}
+  #username{
+    flex:1; border:none; background:transparent; outline:none;
+    font-family:'JetBrains Mono',monospace; font-weight:600; font-size:17px; color:var(--black);
+    padding:14px 8px; min-width:0;
+  }
+  #username::placeholder{color:#8a8370;}
+
+  .field-msg{
+    min-height:18px; font-size:12px; font-weight:600; margin-top:8px; color:var(--orange);
+  }
+
+  .btn-draw{
+    width:100%; margin-top:14px;
+    background:var(--orange); color:var(--black);
+    border:3px solid var(--black); border-radius:10px;
+    font-family:'Anton',sans-serif; font-size:20px; letter-spacing:0.5px;
+    padding:16px 10px;
+    box-shadow:var(--shadow-hard);
+    cursor:pointer;
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .btn-draw:active{transform:translate(3px,3px); box-shadow:2px 2px 0 var(--black);}
+  .btn-draw:focus-visible{outline:3px solid var(--yellow); outline-offset:3px;}
+
+  .how-section{margin-top:22px;}
+  .how-title{font-size:13px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--cream-dim); margin-bottom:10px;}
+  .archetype-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .archetype-pill{
+    background:var(--black-2); border:2px solid rgba(244,237,218,0.18); border-radius:9px;
+    padding:10px 10px; font-size:12px;
+  }
+  .archetype-pill b{display:block; font-family:'Anton',sans-serif; font-size:14px; color:var(--yellow); letter-spacing:0.4px;}
+  .archetype-pill span{color:var(--cream-dim); font-size:11px;}
+
+  footer.disclaimer{
+    padding:18px 18px 26px; font-size:11px; line-height:1.5; color:var(--cream-dim); text-align:center; opacity:0.75;
+  }
+
+  /* ===== DRAW SEQUENCE ===== */
+  #sequence{
+    position:fixed; inset:0; z-index:50; background:var(--black);
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  #sequence.active{display:flex;}
+  .seq-inner{width:100%; max-width:420px; text-align:center;}
+  .seq-skip{
+    position:absolute; top:18px; right:18px;
+    background:transparent; color:var(--cream-dim); border:1.5px solid rgba(244,237,218,0.35);
+    border-radius:20px; padding:7px 13px; font-size:11px; font-weight:700; letter-spacing:0.06em;
+    cursor:pointer;
+  }
+  .seq-stage{display:none;}
+  .seq-stage.show{display:block; animation:fadeUp .35s ease;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+
+  .scan-title{font-size:13px; letter-spacing:0.1em; color:var(--cream-dim); text-transform:uppercase; margin-bottom:18px; font-weight:700;}
+  .scan-line{
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:'JetBrains Mono',monospace; font-size:13px;
+    padding:9px 4px; border-bottom:1px dashed rgba(244,237,218,0.15);
+    opacity:0.25; transition:opacity .25s ease;
+  }
+  .scan-line.active{opacity:1;}
+  .scan-line .val{color:var(--yellow); font-weight:700;}
+
+  .roll-label{font-size:12px; letter-spacing:0.1em; color:var(--cream-dim); text-transform:uppercase; margin-bottom:10px; font-weight:700;}
+  .roll-box{
+    background:var(--black-2); border:3px solid var(--black); outline:2px solid rgba(244,237,218,0.15);
+    border-radius:12px; padding:22px 14px; box-shadow:var(--shadow-hard);
+  }
+  .archetype-flip{
+    font-family:'Anton',sans-serif; font-size:34px; color:var(--yellow); letter-spacing:1px;
+    min-height:42px; -webkit-text-stroke:1px var(--black);
+  }
+  .archetype-flip.locked{color:var(--orange); animation:lockPulse .4s ease;}
+  @keyframes lockPulse{0%{transform:scale(1.12);} 100%{transform:scale(1);}}
+
+  .stat-rows{display:flex; flex-direction:column; gap:9px; margin-top:6px;}
+  .stat-row{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--black-2); border:2px solid rgba(244,237,218,0.15); border-radius:8px;
+    padding:9px 12px;
+  }
+  .stat-row .name{font-size:12px; font-weight:700; letter-spacing:0.05em; color:var(--cream-dim);}
+  .stat-row .num{font-family:'JetBrains Mono',monospace; font-weight:800; font-size:17px; color:var(--cream); min-width:34px; text-align:right;}
+  .stat-row.locked .num{color:var(--yellow);}
+  .ovr-reveal{margin-top:16px;}
+  .ovr-num{font-family:'Anton',sans-serif; font-size:52px; color:var(--yellow); -webkit-text-stroke:1.5px var(--black);}
+  .ovr-num .lbl{display:block; font-family:'Space Grotesk',sans-serif; font-size:12px; letter-spacing:0.1em; color:var(--cream-dim); -webkit-text-stroke:0;}
+
+  .ability-name{
+    font-family:'Anton',sans-serif; font-size:24px; color:var(--purple-2); letter-spacing:0.5px; min-height:30px;
+  }
+  .ability-quote{font-size:12px; color:var(--cream-dim); font-style:italic; margin-top:8px; min-height:16px;}
+
+  .rarity-stamp{
+    display:inline-block; margin-top:16px; padding:8px 20px; border:3px solid var(--black);
+    font-family:'Anton',sans-serif; font-size:20px; letter-spacing:2px; border-radius:6px;
+    transform:rotate(-3deg); animation:stampIn .4s cubic-bezier(.2,1.5,.4,1);
+  }
+  @keyframes stampIn{0%{transform:scale(2.2) rotate(-3deg); opacity:0;} 100%{transform:scale(1) rotate(-3deg); opacity:1;}}
+  .rarity-common{background:var(--common); color:var(--black);}
+  .rarity-rare{background:var(--rare); color:var(--cream);}
+  .rarity-epic{background:var(--epic); color:var(--black);}
+  .rarity-legendary{background:var(--legendary); color:var(--black); box-shadow:0 0 0 3px var(--black), 0 0 22px rgba(255,199,44,0.55);}
+
+  .progress-dots{display:flex; gap:6px; justify-content:center; margin-top:24px;}
+  .progress-dots i{width:7px;height:7px;border-radius:50%;background:rgba(244,237,218,0.25);}
+  .progress-dots i.on{background:var(--yellow);}
+
+  /* ===== CARD RESULT ===== */
+  #result{display:none; flex:1; padding:20px 18px 40px; flex-direction:column; align-items:center;}
+  #result.active{display:flex;}
+  .result-heading{text-align:center; margin-bottom:16px;}
+  .result-heading .eyebrow{font-size:11px; letter-spacing:0.12em; color:var(--cream-dim); text-transform:uppercase; font-weight:700;}
+  .result-heading h2{font-size:26px; margin:2px 0 0; color:var(--cream);}
+
+  #cardStageOuter{width:100%; max-width:360px;}
+  #cardStage{
+    width:100%; aspect-ratio:1080/1350;
+    background:linear-gradient(165deg, #1b1730 0%, var(--black) 65%);
+    border:3px solid var(--black); border-radius:16px;
+    box-shadow:var(--shadow-hard);
+    position:relative; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  .perf-strip{
+    height:22px; width:100%;
+    background-image: radial-gradient(circle, var(--black) 4px, transparent 4.5px);
+    background-size: 20px 20px; background-position: 6px center;
+    background-color:var(--yellow);
+    border-bottom:3px solid var(--black);
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .perf-strip span{
+    font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:800; letter-spacing:0.15em; color:var(--black);
+    background:var(--yellow);
+  }
+  .card-body{padding:16px 18px 14px; display:flex; flex-direction:column; flex:1; position:relative;}
+  .card-brand{display:flex; align-items:center; justify-content:space-between;}
+  .card-brand .mm{font-family:'Anton',sans-serif; font-size:13px; letter-spacing:1.5px; color:var(--yellow);}
+  .card-brand .id{font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--cream-dim);}
+
+  .card-avatar-row{display:flex; align-items:center; gap:12px; margin-top:14px;}
+  .avatar{
+    width:58px; height:58px; border-radius:12px; border:2.5px solid var(--black);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Anton',sans-serif; font-size:22px; color:var(--black);
+    flex-shrink:0;
+  }
+  .name-block .handle{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--cream-dim);}
+  .name-block .archetype{font-family:'Anton',sans-serif; font-size:22px; color:var(--cream); letter-spacing:0.5px; margin-top:1px;}
+
+  .ovr-badge{
+    position:absolute; top:12px; right:16px; text-align:center;
+    background:var(--orange); border:2.5px solid var(--black); border-radius:10px;
+    padding:6px 10px;
+  }
+  .ovr-badge .n{font-family:'Anton',sans-serif; font-size:22px; color:var(--black); line-height:1;}
+  .ovr-badge .l{font-family:'JetBrains Mono',monospace; font-size:8px; font-weight:800; color:var(--black);}
+
+  .card-stats{
+    margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:6px 10px;
+    background:rgba(0,0,0,0.3); border:1.5px solid rgba(244,237,218,0.15); border-radius:10px; padding:10px 12px;
+  }
+  .card-stats .s{display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:11px;}
+  .card-stats .s .k{color:var(--cream-dim);}
+  .card-stats .s .v{color:var(--yellow); font-weight:800;}
+
+  .card-ability{margin-top:12px;}
+  .card-ability .lbl{font-size:9px; letter-spacing:0.12em; color:var(--cream-dim); text-transform:uppercase; font-weight:700;}
+  .card-ability .name{font-family:'Anton',sans-serif; font-size:18px; color:var(--purple-2); margin-top:2px;}
+  .card-ability .quote{font-size:10.5px; font-style:italic; color:var(--cream-dim); margin-top:2px;}
+
+  .card-footer{margin-top:auto; display:flex; align-items:center; justify-content:space-between; padding-top:12px;}
+  .card-rarity-tag{
+    font-family:'Anton',sans-serif; font-size:12px; letter-spacing:1.5px; padding:4px 10px;
+    border:2px solid var(--black); border-radius:5px;
+  }
+  .card-fan-tag{font-family:'JetBrains Mono',monospace; font-size:8px; color:var(--cream-dim); text-align:right; line-height:1.3;}
+
+  .card-actions{width:100%; max-width:360px; margin-top:18px; display:flex; flex-direction:column; gap:10px;}
+  .action-row{display:flex; gap:10px;}
+  .btn{
+    flex:1; border:3px solid var(--black); border-radius:10px; font-family:'Anton',sans-serif;
+    font-size:15px; letter-spacing:0.5px; padding:13px 8px; cursor:pointer; box-shadow:var(--shadow-hard-sm);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active{transform:translate(3px,3px); box-shadow:1px 1px 0 var(--black);}
+  .btn:focus-visible{outline:3px solid var(--yellow); outline-offset:2px;}
+  .btn-download{background:var(--cream); color:var(--black);}
+  .btn-share{background:var(--purple-2); color:var(--cream);}
+  .btn-again{width:100%; background:var(--orange); color:var(--black); font-size:17px; padding:15px;}
+  .status-msg{font-size:12px; text-align:center; min-height:16px; color:var(--cream-dim); font-weight:600;}
+
+  @media (min-width:640px){
+    h1.title{font-size:54px;} h1.title .sub{font-size:46px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important;}
+  }
+
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;}
+</style>
+</head>
+<body>
+
+<div class="bg-burst" aria-hidden="true"></div>
+
+<div class="wrap">
+  <div class="ribbon">Unofficial community-made Meme Madness experience — not affiliated with or endorsed by Cade Market</div>
+
+  <header class="topbar">
+    <div class="brandmark"><span class="dot" aria-hidden="true"></span><span class="display">PLAYER DRAW</span></div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span class="phase-badge" id="phaseBadge" data-phase="idle" role="status" aria-live="polite">IDLE</span>
+      <span class="tag-fan">Fan-made</span>
+    </div>
+  </header>
+
+  <!-- LANDING -->
+  <main id="landing">
+    <div class="hero-panel">
+      <span class="kicker">MEME MADNESS · SCOUTING</span>
+      <h1 class="title">MEME<br>MADNESS<span class="sub">PLAYER DRAW</span></h1>
+      <p class="pitch">Think you know what kind of player you are? Enter your X username and let the draw decide. <b>Every result is random.</b></p>
+
+      <div class="stat-strip" aria-hidden="true">
+        <span class="stat-chip">5 ARCHETYPES</span>
+        <span class="stat-chip">27 ABILITIES</span>
+        <span class="stat-chip">4 RARITIES</span>
+      </div>
+
+      <form class="draw-form" id="drawForm" novalidate>
+        <label class="field-label" for="username">Your X username</label>
+        <div class="input-row">
+          <span class="at" aria-hidden="true">@</span>
+          <input id="username" name="username" type="text" placeholder="username" autocomplete="off" maxlength="30" aria-describedby="fieldMsg">
+        </div>
+        <p class="field-msg" id="fieldMsg" role="alert"></p>
+        <button type="submit" class="btn-draw" id="drawBtn">DRAW PLAYER</button>
+      </form>
+    </div>
+
+    <div class="how-section">
+      <div class="how-title">The 5 archetypes</div>
+      <div class="archetype-grid">
+        <div class="archetype-pill"><b>ALL-STAR</b><span>The experienced operator</span></div>
+        <div class="archetype-pill"><b>UNDERDOG</b><span>Nobody expected them to notice</span></div>
+        <div class="archetype-pill"><b>SMASHER</b><span>One huge moment, maximum damage</span></div>
+        <div class="archetype-pill"><b>GRINDER</b><span>Keeps showing up, every round</span></div>
+        <div class="archetype-pill"><b>OVERALL CHAMP</b><span>Balanced across every stat — rare</span></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- DRAW SEQUENCE -->
+  <section id="sequence" aria-live="polite" aria-label="Player draw in progress">
+    <button class="seq-skip" id="skipBtn" type="button">SKIP REVEAL</button>
+    <div class="seq-inner">
+
+      <div class="seq-stage" id="stageScan">
+        <div class="scan-title">Scouting player…</div>
+        <div id="scanLines"></div>
+      </div>
+
+      <div class="seq-stage" id="stageArchetype">
+        <div class="roll-label">Selecting archetype…</div>
+        <div class="roll-box"><div class="archetype-flip" id="archetypeFlip">—</div></div>
+      </div>
+
+      <div class="seq-stage" id="stageStats">
+        <div class="roll-label">Rolling stats…</div>
+        <div class="stat-rows" id="statRows"></div>
+        <div class="ovr-reveal" id="ovrReveal" style="visibility:hidden;">
+          <div class="ovr-num"><span class="lbl">OVERALL</span><span id="ovrNum">—</span> OVR</div>
+        </div>
+      </div>
+
+      <div class="seq-stage" id="stageAbility">
+        <div class="roll-label">Assigning special ability…</div>
+        <div class="roll-box">
+          <div class="ability-name" id="abilityFlip">???</div>
+          <div class="ability-quote" id="abilityQuote"></div>
+        </div>
+      </div>
+
+      <div class="seq-stage" id="stageRarity">
+        <div class="roll-label">Ability rarity</div>
+        <div id="rarityStampWrap"></div>
+      </div>
+
+      <div class="progress-dots" id="progressDots">
+        <i data-s="0"></i><i data-s="1"></i><i data-s="2"></i><i data-s="3"></i><i data-s="4"></i>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="result">
+    <div class="result-heading">
+      <div class="eyebrow" id="drawIdLabel">DRAW #MM-00000</div>
+      <h2>Scout report complete</h2>
+    </div>
+
+    <div id="cardStageOuter">
+      <div id="cardStage">
+        <div class="perf-strip"><span>MEME MADNESS · PLAYER DRAW · UNOFFICIAL</span></div>
+        <div class="card-body">
+          <div class="card-brand">
+            <span class="mm">MEME MADNESS</span>
+            <span class="id" id="cardId">MM-00000</span>
+          </div>
+
+          <div class="ovr-badge"><div class="n" id="cardOvr">—</div><div class="l">OVR</div></div>
+
+          <div class="card-avatar-row">
+            <div class="avatar" id="cardAvatar">—</div>
+            <div class="name-block">
+              <div class="handle" id="cardHandle">@username</div>
+              <div class="archetype" id="cardArchetype">ARCHETYPE</div>
+            </div>
+          </div>
+
+          <div class="card-stats" id="cardStats"></div>
+
+          <div class="card-ability">
+            <div class="lbl">Special ability</div>
+            <div class="name" id="cardAbilityName">—</div>
+            <div class="quote" id="cardAbilityQuote">—</div>
+          </div>
+
+          <div class="card-footer">
+            <span class="card-rarity-tag" id="cardRarityTag">COMMON</span>
+            <span class="card-fan-tag">Community-made<br>Not an official Cade product</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-actions">
+      <div class="action-row">
+        <button class="btn btn-download" id="downloadBtn" type="button">DOWNLOAD</button>
+        <button class="btn btn-share" id="shareBtn" type="button">SHARE ON X</button>
+      </div>
+      <button class="btn btn-again" id="againBtn" type="button">DRAW AGAIN</button>
+      <p class="status-msg" id="statusMsg" role="status"></p>
+    </div>
+  </section>
+
+  <footer class="disclaimer">
+    This is an unofficial, community-made experience inspired by Cade Market's Meme Madness campaign. It is not built, operated, endorsed, or sponsored by Cade Market. All player results are randomly generated for entertainment purposes only and are not real statistics or prize outcomes.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- GAME DATA ---------------- */
+  const ARCHETYPES = [
+    { name:"ALL-STAR", weight:24, blurb:"The experienced operator.",
+      tiers:{ originality:"medHigh", memeiq:"high", chaos:"medHigh", timing:"high", consistency:"high", virality:"high" } },
+    { name:"UNDERDOG", weight:24, blurb:"Nobody expected them to notice.",
+      tiers:{ originality:"high", memeiq:"high", chaos:"medHigh", timing:"high", consistency:"med", virality:"medHigh" } },
+    { name:"SMASHER", weight:24, blurb:"One huge moment. Maximum damage.",
+      tiers:{ originality:"high", memeiq:"medHigh", chaos:"veryHigh", timing:"high", consistency:"med", virality:"veryHigh" } },
+    { name:"GRINDER", weight:20, blurb:"Keeps showing up, every round.",
+      tiers:{ originality:"medHigh", memeiq:"high", chaos:"med", timing:"high", consistency:"veryHigh", virality:"medHigh" } },
+    { name:"OVERALL CHAMP", weight:8, blurb:"The complete package.",
+      tiers:{ originality:"high", memeiq:"high", chaos:"high", timing:"high", consistency:"high", virality:"high" } },
+  ];
+
+  const TIER_RANGES = {
+    veryHigh:[90,99], high:[84,95], medHigh:[78,90], med:[72,85], base:[70,82]
+  };
+
+  const STATS = [
+    { key:"originality", label:"ORIGINALITY" },
+    { key:"memeiq", label:"MEME IQ" },
+    { key:"chaos", label:"CHAOS" },
+    { key:"timing", label:"TIMING" },
+    { key:"consistency", label:"CONSISTENCY" },
+    { key:"virality", label:"VIRALITY" },
+  ];
+
+  const RARITY_ORDER = ["COMMON","RARE","EPIC","LEGENDARY"];
+  const RARITY_WEIGHTS = { COMMON:56, RARE:27, EPIC:12, LEGENDARY:5 };
+
+  const ABILITIES = {
+    COMMON:[
+      ["NEVER LOGS OFF","Consistency is becoming concerning."],
+      ["REPLY GUY ENERGY","First one in every thread."],
+      ["SCREENSHOT READY","Every post is evidence of something."],
+      ["BOOKMARK HOARDER","Saving it for later. Never opens later."],
+      ["QUOTE TWEET REFLEX","Can't just like it. Has to add something."],
+      ["DOOMSCROLL SPECIALIST","Down here since 2019."],
+      ["LURK MODE","Watching everything. Posting nothing. For now."],
+      ["CAFFEINE POSTER","Best takes arrive before 9am."],
+      ["NOTIFICATIONS MAXED","Phone hasn't stopped buzzing all week."],
+      ["TIMELINE REGULAR","You've seen this account before. Somewhere."],
+      ["SLOW BURN","Takes a minute to land. Then it lands hard."],
+      ["GROUP CHAT MVP","Says it here first, posts it later."],
+    ],
+    RARE:[
+      ["ALGORITHM WHISPERER","Somehow the timeline keeps finding you."],
+      ["TIMELINE MAGNET","Attention follows you."],
+      ["LATE BLOOMER","Starts quiet. Finishes dangerous."],
+      ["PLOT ARMOR","Somehow you survive every bad take."],
+      ["ONE-TAP WONDER","One post. One moment. Maximum damage."],
+      ["CHAOS MERCHANT","Nobody knows what you're posting next."],
+      ["OFF THE RADAR","Nobody was watching. That was the mistake."],
+    ],
+    EPIC:[
+      ["STEALTH MODE","Quietly cooking while everyone else farms impressions."],
+      ["CLUTCH GENE","Shows up exactly when the round needs it."],
+      ["FEED DOMINATOR","Every scroll, there you are again."],
+      ["FOUR AM ENERGY","Posts hit different after midnight."],
+    ],
+    LEGENDARY:[
+      ["FINAL BOSS","Everyone thought they were competing until you showed up."],
+      ["MAIN CHARACTER","Today's timeline revolves around you."],
+      ["TIMELINE TAKEOVER","The whole feed is just you now."],
+      ["THE LAST POST","Legends say it's still being screenshotted."],
+    ],
+  };
+
+  const AVATAR_COLORS = ["#FFC72C","#FF7A1A","#7C4DFF","#F4EDDA","#4B1F91"];
+
+  /* ---------------- HELPERS ---------------- */
+  function rand(min,max){ return Math.random()*(max-min)+min; }
+  function randInt(min,max){ return Math.floor(rand(min,max+1)); }
+  function pick(arr){ return arr[randInt(0,arr.length-1)]; }
+  function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+  function prefersReducedMotion(){ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+  // Returns `steps` delays that sum to exactly totalMs, increasing in size
+  // so the sequence visibly slows down toward the end ("locking in") —
+  // WITHOUT compounding past the intended total duration.
+  function easedDelays(totalMs, steps){
+    const weights = [];
+    for(let i=0;i<steps;i++) weights.push(1 + i*0.55);
+    const sum = weights.reduce((a,b)=>a+b,0);
+    return weights.map(w => Math.max(16, Math.round(totalMs * w / sum)));
+  }
+
+  function weightedPick(items, weightFn){
+    const total = items.reduce((s,i)=>s+weightFn(i),0);
+    let r = rand(0,total);
+    for(const it of items){ r -= weightFn(it); if(r<=0) return it; }
+    return items[items.length-1];
+  }
+
+  /* ---------------- DRAW ENGINE ---------------- */
+  function drawPlayer(){
+    const archetype = weightedPick(ARCHETYPES, a=>a.weight);
+    const stats = {};
+    STATS.forEach(s=>{
+      const tier = archetype.tiers[s.key] || "base";
+      const [lo,hi] = TIER_RANGES[tier];
+      stats[s.key] = randInt(lo,hi);
+    });
+    const ovr = Math.round(STATS.reduce((sum,s)=>sum+stats[s.key],0)/STATS.length);
+
+    const rarity = weightedPick(RARITY_ORDER, r=>RARITY_WEIGHTS[r]);
+    const [abilityName, abilityQuote] = pick(ABILITIES[rarity]);
+
+    const drawId = "MM-" + String(randInt(10000,99999));
+
+    return { archetype, stats, ovr, rarity, abilityName, abilityQuote, drawId };
+  }
+
+  /* ---------------- USERNAME HANDLING ---------------- */
+  const usernameInput = document.getElementById('username');
+  const fieldMsg = document.getElementById('fieldMsg');
+  const drawForm = document.getElementById('drawForm');
+  const drawBtn = document.getElementById('drawBtn');
+  const phaseBadge = document.getElementById('phaseBadge');
+
+  /* explicit state machine: IDLE -> DRAWING -> REVEALING -> COMPLETE */
+  let appState = 'IDLE';
+  function setPhase(next){
+    appState = next;
+    phaseBadge.textContent = next;
+    phaseBadge.setAttribute('data-phase', next.toLowerCase());
+  }
+
+  function normalizeUsername(raw){
+    let v = (raw || "").trim();
+    if(v.startsWith('@')) v = v.slice(1);
+    return v.trim();
+  }
+  function validateUsername(v){
+    if(!v) return "Enter an X username to start the draw.";
+    if(v.length > 15) return "That username looks a little long.";
+    if(!/^[A-Za-z0-9_]+$/.test(v)) return "Usernames use letters, numbers, and underscores only.";
+    return null;
+  }
+
+  let currentUsername = "";
+
+  drawForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(appState === 'DRAWING' || appState === 'REVEALING') return; // ignore double-submits mid-draw
+    const v = normalizeUsername(usernameInput.value);
+    const err = validateUsername(v);
+    if(err){ fieldMsg.textContent = err; usernameInput.focus(); return; }
+    fieldMsg.textContent = "";
+    currentUsername = v;
+
+    // instant feedback the moment the click registers, before any animation timing
+    drawBtn.disabled = true;
+    drawBtn.textContent = 'DRAWING…';
+    setPhase('DRAWING');
+
+    startSequence().finally(function(){
+      drawBtn.disabled = false;
+      drawBtn.textContent = 'DRAW PLAYER';
+    });
+  });
+
+  /* ---------------- SEQUENCE UI ---------------- */
+  const landing = document.getElementById('landing');
+  const sequence = document.getElementById('sequence');
+  const result = document.getElementById('result');
+  const skipBtn = document.getElementById('skipBtn');
+
+  const stages = ['stageScan','stageArchetype','stageStats','stageAbility','stageRarity'].map(id=>document.getElementById(id));
+  const dots = Array.from(document.querySelectorAll('#progressDots i'));
+
+  let skipRequested = false;
+  let currentResolveSkip = null;
+
+  skipBtn.addEventListener('click', function(){
+    skipRequested = true;
+    if(currentResolveSkip) currentResolveSkip();
+  });
+
+  function showStage(idx){
+    stages.forEach((el,i)=> el.classList.toggle('show', i===idx));
+    dots.forEach((d,i)=> d.classList.toggle('on', i<=idx));
+  }
+
+  // waits `ms`, but resolves immediately if skip was requested
+  function wait(ms){
+    if(skipRequested) return Promise.resolve();
+    return new Promise(resolve=>{
+      currentResolveSkip = resolve;
+      const t = setTimeout(()=>{ currentResolveSkip=null; resolve(); }, ms);
+    });
+  }
+
+  async function cycleText(el, list, totalMs, steps, finalText){
+    el.classList.remove('locked');
+    if(!skipRequested){
+      const delays = easedDelays(totalMs, steps);
+      for(let i=0;i<steps;i++){
+        if(skipRequested) break;
+        el.textContent = pick(list);
+        await wait(delays[i]);
+      }
+    }
+    el.textContent = finalText;
+    el.classList.add('locked');
+  }
+
+  async function rollStatRow(rowEl, numEl, finalVal, totalMs){
+    if(skipRequested){ numEl.textContent = finalVal; rowEl.classList.add('locked'); return; }
+    const steps = 7;
+    const delays = easedDelays(totalMs, steps);
+    for(let i=0;i<steps;i++){
+      if(skipRequested) break;
+      const jitter = Math.max(0, finalVal - randInt(0,14) + (i/steps)*14);
+      numEl.textContent = Math.min(99, Math.round(jitter));
+      await wait(delays[i]);
+    }
+    numEl.textContent = finalVal;
+    rowEl.classList.add('locked');
+  }
+
+  function rarityClass(r){
+    return { COMMON:'rarity-common', RARE:'rarity-rare', EPIC:'rarity-epic', LEGENDARY:'rarity-legendary' }[r];
+  }
+
+  async function startSequence(){
+    skipRequested = prefersReducedMotion(); // reduced motion = effectively instant
+
+    // Generate the ONE result up front. Every stage below reveals pieces
+    // of this exact object — nothing is regenerated for animation vs. card.
+    const draw = drawPlayer();
+    window.__lastDraw = draw;
+
+    // State transition happens immediately, synchronously, before any await —
+    // the landing screen must never remain visible once a draw has started.
+    setPhase('DRAWING');
+    landing.style.display = 'none';
+    result.classList.remove('active');
+    sequence.classList.add('active');
+    showStage(0);
+
+    try{
+      await runReveal(draw);
+    }catch(err){
+      // Fail-safe: never leave the user stuck mid-animation. If anything in the
+      // reveal throws, skip straight to the finished card using the same draw object.
+      console.error('Meme Madness reveal error, jumping to final card:', err);
+    }
+
+    renderCard(draw);
+    sequence.classList.remove('active');
+    result.classList.add('active');
+    setPhase('COMPLETE');
+    document.getElementById('statusMsg').textContent = '';
+  }
+
+  async function runReveal(draw){
+    // Stage 0: scanning
+    const scanWrap = document.getElementById('scanLines');
+    scanWrap.innerHTML = '';
+    const scanItems = [
+      ["IDENTITY","FOUND"], ["MEME IQ","CALCULATING"], ["CHAOS","MEASURING"],
+      ["TIMING","ANALYZING"], ["CONSISTENCY","SCANNING"], ["VIRALITY","CHECKING"]
+    ];
+    scanItems.forEach(([k])=>{
+      const row = document.createElement('div');
+      row.className = 'scan-line';
+      row.innerHTML = `<span>${k}</span><span class="val"></span>`;
+      scanWrap.appendChild(row);
+    });
+    const rows = Array.from(scanWrap.children);
+    for(let i=0;i<rows.length;i++){
+      if(skipRequested) break;
+      rows[i].classList.add('active');
+      rows[i].querySelector('.val').textContent = scanItems[i][1];
+      await wait(220);
+    }
+    if(skipRequested) rows.forEach((r,i)=>{ r.classList.add('active'); r.querySelector('.val').textContent = scanItems[i][1]; });
+    await wait(250);
+
+    // Stage 1: archetype roulette
+    setPhase('REVEALING');
+    showStage(1);
+    const archEl = document.getElementById('archetypeFlip');
+    archEl.classList.remove('locked');
+    const archNames = ARCHETYPES.map(a=>a.name);
+    await cycleText(archEl, archNames, 1500, 14, draw.archetype.name);
+    await wait(350);
+
+    // Stage 2: stats + OVR
+    showStage(2);
+    const statRowsWrap = document.getElementById('statRows');
+    statRowsWrap.innerHTML = '';
+    const rowEls = [];
+    STATS.forEach(s=>{
+      const row = document.createElement('div');
+      row.className = 'stat-row';
+      row.innerHTML = `<span class="name">${s.label}</span><span class="num mono">—</span>`;
+      statRowsWrap.appendChild(row);
+      rowEls.push(row);
+    });
+    for(let i=0;i<STATS.length;i++){
+      const row = rowEls[i];
+      const numEl = row.querySelector('.num');
+      await rollStatRow(row, numEl, draw.stats[STATS[i].key], 380);
+      await wait(40);
+    }
+    const ovrReveal = document.getElementById('ovrReveal');
+    document.getElementById('ovrNum').textContent = draw.ovr;
+    ovrReveal.style.visibility = 'visible';
+    await wait(600);
+
+    // Stage 3: ability
+    showStage(3);
+    const abilityEl = document.getElementById('abilityFlip');
+    abilityEl.textContent = '???';
+    document.getElementById('abilityQuote').textContent = '';
+    await wait(300);
+    const allAbilityNames = Object.values(ABILITIES).flat().map(a=>a[0]);
+    await cycleText(abilityEl, allAbilityNames, 1100, 11, draw.abilityName);
+    document.getElementById('abilityQuote').textContent = '“' + draw.abilityQuote + '”';
+    await wait(500);
+
+    // Stage 4: rarity
+    showStage(4);
+    const stampWrap = document.getElementById('rarityStampWrap');
+    stampWrap.innerHTML = `<span class="rarity-stamp ${rarityClass(draw.rarity)}">${draw.rarity}</span>`;
+    await wait(700);
+  }
+
+  /* ---------------- CARD RENDER ---------------- */
+  function renderCard(draw){
+    document.getElementById('drawIdLabel').textContent = 'DRAW #' + draw.drawId;
+    document.getElementById('cardId').textContent = draw.drawId;
+    document.getElementById('cardOvr').textContent = draw.ovr;
+    document.getElementById('cardHandle').textContent = '@' + currentUsername;
+    document.getElementById('cardArchetype').textContent = draw.archetype.name;
+
+    const avatar = document.getElementById('cardAvatar');
+    const initials = currentUsername.slice(0,2).toUpperCase();
+    avatar.textContent = initials;
+    let hash = 0;
+    for(let i=0;i<currentUsername.length;i++) hash = (hash*31 + currentUsername.charCodeAt(i)) % AVATAR_COLORS.length;
+    avatar.style.background = AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+
+    const statsWrap = document.getElementById('cardStats');
+    statsWrap.innerHTML = '';
+    STATS.forEach(s=>{
+      const d = document.createElement('div');
+      d.className = 's';
+      d.innerHTML = `<span class="k">${s.label}</span><span class="v">${draw.stats[s.key]}</span>`;
+      statsWrap.appendChild(d);
+    });
+
+    document.getElementById('cardAbilityName').textContent = draw.abilityName;
+    document.getElementById('cardAbilityQuote').textContent = '“' + draw.abilityQuote + '”';
+
+    const tag = document.getElementById('cardRarityTag');
+    tag.textContent = draw.rarity;
+    tag.className = 'card-rarity-tag ' + rarityClass(draw.rarity);
+  }
+
+  /* ---------------- ACTIONS ---------------- */
+  const againBtn = document.getElementById('againBtn');
+  againBtn.addEventListener('click', function(){
+    if(appState === 'DRAWING' || appState === 'REVEALING') return;
+    againBtn.disabled = true;
+    startSequence().finally(function(){ againBtn.disabled = false; });
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', async function(){
+    const statusMsg = document.getElementById('statusMsg');
+    const cardEl = document.getElementById('cardStage');
+    try{
+      statusMsg.textContent = 'Preparing your card…';
+      const targetWidth = 1080;
+      const scale = targetWidth / cardEl.offsetWidth;
+      const canvas = await html2canvas(cardEl, { scale: scale, backgroundColor: null });
+      const link = document.createElement('a');
+      link.download = 'meme-madness-' + (window.__lastDraw ? window.__lastDraw.drawId : 'card') + '.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      statusMsg.textContent = 'Card downloaded.';
+    }catch(err){
+      statusMsg.textContent = "Couldn't export the card. Try again.";
+    }
+  });
+
+  document.getElementById('shareBtn').addEventListener('click', function(){
+    const statusMsg = document.getElementById('statusMsg');
+    const draw = window.__lastDraw;
+    if(!draw) return;
+    try{
+      const lines = [
+        `I just pulled ${draw.archetype.name} in the Meme Madness Player Draw.`,
+        `${draw.ovr} OVR. Special ability: ${draw.abilityName} (${draw.rarity}).`,
+        `What did you get?`,
+        window.location.href
+      ];
+      const text = lines.join('\n');
+      const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }catch(err){
+      statusMsg.textContent = "Couldn't open X. You can download the card instead.";
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
