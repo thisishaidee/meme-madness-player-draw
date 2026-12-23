@@ -360,7 +360,8 @@
   .btn:active{transform:translate(3px,3px); box-shadow:1px 1px 0 var(--black);}
   .btn:focus-visible{outline:3px solid var(--yellow); outline-offset:2px;}
   .btn-download{background:var(--cream); color:var(--black);}
-  .btn-share{background:var(--purple-2); color:var(--cream);}
+  .btn-copy{background:var(--yellow); color:var(--black);}
+  .btn-share{width:100%; background:var(--purple-2); color:var(--cream);}
   .btn-again{width:100%; background:var(--orange); color:var(--black); font-size:17px; padding:15px;}
   .status-msg{font-size:12px; text-align:center; min-height:16px; color:var(--cream-dim); font-weight:600;}
 
@@ -512,8 +513,9 @@
     <div class="card-actions">
       <div class="action-row">
         <button class="btn btn-download" id="downloadBtn" type="button">DOWNLOAD</button>
-        <button class="btn btn-share" id="shareBtn" type="button">SHARE ON X</button>
+        <button class="btn btn-copy" id="copyBtn" type="button">COPY LINK</button>
       </div>
+      <button class="btn btn-share" id="shareBtn" type="button">SHARE ON X</button>
       <button class="btn btn-again" id="againBtn" type="button">DRAW AGAIN</button>
       <p class="status-msg" id="statusMsg" role="status"></p>
     </div>
@@ -642,6 +644,86 @@
     return { archetype, stats, ovr, rarity, abilityName, abilityQuote, drawId };
   }
 
+  /* ---------------- SHARE RESULT LINK ----------------
+     Compact hash format: #r=1.<username>.<packed>.<drawNumber>
+     packed is 11 base36 chars: archetype, rarity, ability index,
+     avatar colour, six stats (value minus 70), overall (value minus 70).
+     Decoding validates every field against the known lists and ranges,
+     including that overall equals the rounded average of the stats. */
+  const CANONICAL_URL = 'https://meme-madness.netlify.app/';
+
+  function avatarColorIndexFor(username){
+    let hash = 0;
+    for(let i=0;i<username.length;i++) hash = (hash*31 + username.charCodeAt(i)) % AVATAR_COLORS.length;
+    return Math.abs(hash) % AVATAR_COLORS.length;
+  }
+
+  function encodeResult(draw, username){
+    const a = ARCHETYPES.indexOf(draw.archetype);
+    const r = RARITY_ORDER.indexOf(draw.rarity);
+    const abilityIdx = ABILITIES[draw.rarity].findIndex(pair => pair[0] === draw.abilityName);
+    const color = Number.isInteger(draw.avatarColorIdx) ? draw.avatarColorIdx : avatarColorIndexFor(username);
+    if(a < 0 || r < 0 || abilityIdx < 0 || color < 0 || color >= AVATAR_COLORS.length) return null;
+    const packed =
+      a.toString(36) + r.toString(36) + abilityIdx.toString(36) + color.toString(36) +
+      STATS.map(s => (draw.stats[s.key] - 70).toString(36)).join('') +
+      (draw.ovr - 70).toString(36);
+    const drawNumber = String(draw.drawId).replace(/^MM-/, '');
+    return '1.' + username + '.' + packed + '.' + drawNumber;
+  }
+
+  function buildResultUrl(draw, username){
+    const code = encodeResult(draw, username);
+    return code ? CANONICAL_URL + '#r=' + code : CANONICAL_URL;
+  }
+
+  function decodeResult(code){
+    if(typeof code !== 'string') return null;
+    const parts = code.split('.');
+    if(parts.length !== 4 || parts[0] !== '1') return null;
+    const username = parts[1];
+    if(!/^[A-Za-z0-9_]{1,15}$/.test(username)) return null;
+    const packed = parts[2];
+    if(!/^[0-9a-z]{11}$/.test(packed)) return null;
+    if(!/^[0-9]{5}$/.test(parts[3])) return null;
+    const drawNumber = parseInt(parts[3], 10);
+    if(drawNumber < 10000 || drawNumber > 99999) return null;
+
+    const vals = packed.split('').map(ch => parseInt(ch, 36));
+    const archetype = ARCHETYPES[vals[0]];
+    const rarity = RARITY_ORDER[vals[1]];
+    if(!archetype || !rarity) return null;
+    const ability = ABILITIES[rarity][vals[2]];
+    if(!ability) return null;
+    if(vals[3] >= AVATAR_COLORS.length) return null;
+
+    const stats = {};
+    for(let i=0;i<STATS.length;i++){
+      const value = vals[4+i] + 70;
+      const tier = archetype.tiers[STATS[i].key] || 'base';
+      const range = TIER_RANGES[tier];
+      if(value < range[0] || value > range[1]) return null;
+      stats[STATS[i].key] = value;
+    }
+    const ovr = vals[10] + 70;
+    const expectedOvr = Math.round(STATS.reduce((sum,s)=>sum+stats[s.key],0)/STATS.length);
+    if(ovr !== expectedOvr) return null;
+
+    return {
+      username: username,
+      draw: {
+        archetype: archetype,
+        stats: stats,
+        ovr: ovr,
+        rarity: rarity,
+        abilityName: ability[0],
+        abilityQuote: ability[1],
+        drawId: 'MM-' + parts[3],
+        avatarColorIdx: vals[3]
+      }
+    };
+  }
+
   /* ---------------- USERNAME HANDLING ---------------- */
   const usernameInput = document.getElementById('username');
   const fieldMsg = document.getElementById('fieldMsg');
@@ -670,6 +752,7 @@
   }
 
   let currentUsername = "";
+  let sharedView = false;
 
   drawForm.addEventListener('submit', function(e){
     e.preventDefault();
@@ -760,6 +843,8 @@
     // Generate the ONE result up front. Every stage below reveals pieces
     // of this exact object — nothing is regenerated for animation vs. card.
     const draw = drawPlayer();
+    draw.avatarColorIdx = avatarColorIndexFor(currentUsername);
+    sharedView = false;
     window.__lastDraw = draw;
 
     // State transition happens immediately, synchronously, before any await —
@@ -779,6 +864,9 @@
     }
 
     renderCard(draw);
+    document.getElementById('resultHeading').textContent = 'Scout report complete';
+    document.getElementById('againBtn').textContent = 'DRAW AGAIN';
+    try{ history.replaceState(null, '', '#r=' + encodeResult(draw, currentUsername)); }catch(err){}
     sequence.classList.remove('active');
     result.classList.add('active');
     setPhase('COMPLETE');
@@ -871,9 +959,8 @@
     const avatar = document.getElementById('cardAvatar');
     const initials = currentUsername.slice(0,2).toUpperCase();
     avatar.textContent = initials;
-    let hash = 0;
-    for(let i=0;i<currentUsername.length;i++) hash = (hash*31 + currentUsername.charCodeAt(i)) % AVATAR_COLORS.length;
-    const avatarColor = AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+    const colorIdx = Number.isInteger(draw.avatarColorIdx) ? draw.avatarColorIdx : avatarColorIndexFor(currentUsername);
+    const avatarColor = AVATAR_COLORS[colorIdx % AVATAR_COLORS.length];
     avatar.style.background = avatarColor;
     avatar.style.color = DARK_AVATAR_COLORS.includes(avatarColor) ? '#F4EDDA' : '#0B0B10';
 
@@ -894,14 +981,55 @@
     tag.className = 'card-rarity-tag ' + rarityClass(draw.rarity);
   }
 
-  const CANONICAL_URL = 'https://meme-madness.netlify.app/';
-
   /* ---------------- ACTIONS ---------------- */
   const againBtn = document.getElementById('againBtn');
   againBtn.addEventListener('click', function(){
     if(appState === 'DRAWING' || appState === 'REVEALING') return;
+    if(sharedView){
+      // Visitor arrived on someone else's card: send them to a fresh draw.
+      sharedView = false;
+      result.classList.remove('active');
+      landing.style.display = '';
+      setPhase('IDLE');
+      try{ history.replaceState(null, '', location.pathname); }catch(err){}
+      usernameInput.value = '';
+      usernameInput.focus();
+      return;
+    }
     againBtn.disabled = true;
     startSequence().finally(function(){ againBtn.disabled = false; });
+  });
+
+  const copyBtn = document.getElementById('copyBtn');
+  copyBtn.addEventListener('click', async function(){
+    const statusMsg = document.getElementById('statusMsg');
+    const draw = window.__lastDraw;
+    if(!draw) return;
+    const url = buildResultUrl(draw, currentUsername);
+    let copied = false;
+    try{
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }catch(err){
+      try{
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      }catch(err2){ copied = false; }
+    }
+    if(copied){
+      copyBtn.textContent = 'COPIED';
+      statusMsg.textContent = 'Result link copied.';
+      setTimeout(function(){ copyBtn.textContent = 'COPY LINK'; }, 2000);
+    }else{
+      statusMsg.textContent = url;
+    }
   });
 
   document.getElementById('downloadBtn').addEventListener('click', async function(){
@@ -931,7 +1059,7 @@
         `I just pulled ${draw.archetype.name} in the Meme Madness Player Draw.`,
         `${draw.ovr} OVR. Special ability: ${draw.abilityName} (${draw.rarity}).`,
         `What did you get?`,
-        CANONICAL_URL
+        buildResultUrl(draw, currentUsername)
       ];
       const text = lines.join('\n');
       const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
@@ -940,6 +1068,25 @@
       statusMsg.textContent = "Couldn't open X. You can download the card instead.";
     }
   });
+
+  /* ---------------- SHARED LINK OPEN ---------------- */
+  (function openSharedResult(){
+    const match = /^#r=(.+)$/.exec(location.hash || '');
+    if(!match) return;
+    let code = match[1];
+    try{ code = decodeURIComponent(code); }catch(err){ return; }
+    const decoded = decodeResult(code);
+    if(!decoded) return; // invalid link: fall back to the normal landing
+    currentUsername = decoded.username;
+    sharedView = true;
+    window.__lastDraw = decoded.draw;
+    landing.style.display = 'none';
+    renderCard(decoded.draw);
+    document.getElementById('resultHeading').textContent = 'Shared scout report';
+    document.getElementById('againBtn').textContent = 'DRAW YOURS';
+    result.classList.add('active');
+    setPhase('COMPLETE');
+  })();
 
 })();
 </script>

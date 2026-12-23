@@ -6,6 +6,10 @@ Live: https://meme-madness.netlify.app/
 
 Enter an X username and the draw reveals an archetype, six stats, an overall rating, a special ability, and a rarity, then renders a downloadable player card you can share on X. The username only sets the handle, avatar initials, and avatar colour. It does not affect the result. Redraws are unlimited, so rarity can be farmed. Never attach prizes to a draw.
 
+## Share result links
+
+Copy Link and Share on X use a result link that encodes the exact card in the URL hash, for example `https://meme-madness.netlify.app/#r=1.username.packed.12345`. The packed part carries the archetype, rarity, ability, avatar colour, six stats, and overall rating. Opening the link shows that exact card first, with a Draw Yours button leading to a fresh draw. Decoding validates every field against the known archetypes, abilities, stat ranges, and overall average, so a tampered or invalid link falls back to the normal landing page. There is still no backend or storage: the card travels inside the link itself.
+
 ## Odds
 
 Archetypes:
