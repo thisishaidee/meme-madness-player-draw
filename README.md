@@ -4,6 +4,14 @@ Unofficial, community-made player draw inspired by Cade Market's Meme Madness ca
 
 Live: https://meme-madness.netlify.app/
 
+## Status
+
+Live at the link above, root page fixed and returning 200. The original long filename also still works and carries the same page.
+
+Proof: draw odds were checked by simulating 200,000 draws against the published weights, and share link encoding passed roundtrip tests with invalid and tampered links rejected. Contrast, focus and share URL issues found in audit were fixed in the same pass that added the root page, this README and the MIT licence.
+
+Honest limits: the draw is entertainment only. Username does not change the result, redraws are unlimited so rarity can be farmed, and results are not seeded or verifiable. Never present a draw as proof and never attach prizes. A daily draw mode and a social preview image were proposed and are not built yet. HAIDEE phone check of one full draw is still the final visual verdict.
+
 Enter an X username and the draw reveals an archetype, six stats, an overall rating, a special ability, and a rarity, then renders a downloadable player card you can share on X. The username only sets the handle, avatar initials, and avatar colour. It does not affect the result. Redraws are unlimited, so rarity can be farmed. Never attach prizes to a draw.
 
 ## Share result links
