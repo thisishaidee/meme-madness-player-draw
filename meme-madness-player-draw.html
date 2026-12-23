@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Meme Madness — Player Draw</title>
 <meta name="description" content="Unofficial community-made Meme Madness Player Draw. Enter your X username and let the draw decide.">
+<link rel="canonical" href="https://meme-madness.netlify.app/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
   :root{
     --black:#0B0B10;
@@ -18,6 +19,8 @@
     --orange:#FF7A1A;
     --purple:#4B1F91;
     --purple-2:#7C4DFF;
+    --purple-text:#B79CFF;
+    --orange-text:#FFB37A;
     --line:#0B0B10;
     --common:#9C9791;
     --rare:#7C4DFF;
@@ -170,7 +173,7 @@
   #username::placeholder{color:#8a8370;}
 
   .field-msg{
-    min-height:18px; font-size:12px; font-weight:600; margin-top:8px; color:var(--orange);
+    min-height:18px; font-size:12px; font-weight:600; margin-top:8px; color:var(--orange-text);
   }
 
   .btn-draw{
@@ -254,7 +257,7 @@
   .ovr-num .lbl{display:block; font-family:'Space Grotesk',sans-serif; font-size:12px; letter-spacing:0.1em; color:var(--cream-dim); -webkit-text-stroke:0;}
 
   .ability-name{
-    font-family:'Anton',sans-serif; font-size:24px; color:var(--purple-2); letter-spacing:0.5px; min-height:30px;
+    font-family:'Anton',sans-serif; font-size:24px; color:var(--purple-text); letter-spacing:0.5px; min-height:30px;
   }
   .ability-quote{font-size:12px; color:var(--cream-dim); font-style:italic; margin-top:8px; min-height:16px;}
 
@@ -279,6 +282,7 @@
   .result-heading{text-align:center; margin-bottom:16px;}
   .result-heading .eyebrow{font-size:11px; letter-spacing:0.12em; color:var(--cream-dim); text-transform:uppercase; font-weight:700;}
   .result-heading h2{font-size:26px; margin:2px 0 0; color:var(--cream);}
+  .result-heading h2:focus-visible{outline:3px solid var(--yellow); outline-offset:3px;}
 
   #cardStageOuter{width:100%; max-width:360px;}
   #cardStage{
@@ -314,11 +318,12 @@
     font-family:'Anton',sans-serif; font-size:22px; color:var(--black);
     flex-shrink:0;
   }
+  .name-block{flex:1; min-width:0;}
   .name-block .handle{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--cream-dim);}
-  .name-block .archetype{font-family:'Anton',sans-serif; font-size:22px; color:var(--cream); letter-spacing:0.5px; margin-top:1px;}
+  .name-block .archetype{font-family:'Anton',sans-serif; font-size:20px; color:var(--cream); letter-spacing:0.5px; margin-top:1px; overflow-wrap:break-word; line-height:1.05;}
 
   .ovr-badge{
-    position:absolute; top:12px; right:16px; text-align:center;
+    margin-left:auto; flex-shrink:0; text-align:center;
     background:var(--orange); border:2.5px solid var(--black); border-radius:10px;
     padding:6px 10px;
   }
@@ -335,7 +340,7 @@
 
   .card-ability{margin-top:12px;}
   .card-ability .lbl{font-size:9px; letter-spacing:0.12em; color:var(--cream-dim); text-transform:uppercase; font-weight:700;}
-  .card-ability .name{font-family:'Anton',sans-serif; font-size:18px; color:var(--purple-2); margin-top:2px;}
+  .card-ability .name{font-family:'Anton',sans-serif; font-size:18px; color:var(--purple-text); margin-top:2px;}
   .card-ability .quote{font-size:10.5px; font-style:italic; color:var(--cream-dim); margin-top:2px;}
 
   .card-footer{margin-top:auto; display:flex; align-items:center; justify-content:space-between; padding-top:12px;}
@@ -467,7 +472,7 @@
   <section id="result">
     <div class="result-heading">
       <div class="eyebrow" id="drawIdLabel">DRAW #MM-00000</div>
-      <h2>Scout report complete</h2>
+      <h2 id="resultHeading" tabindex="-1">Scout report complete</h2>
     </div>
 
     <div id="cardStageOuter">
@@ -479,14 +484,13 @@
             <span class="id" id="cardId">MM-00000</span>
           </div>
 
-          <div class="ovr-badge"><div class="n" id="cardOvr">—</div><div class="l">OVR</div></div>
-
           <div class="card-avatar-row">
             <div class="avatar" id="cardAvatar">—</div>
             <div class="name-block">
               <div class="handle" id="cardHandle">@username</div>
               <div class="archetype" id="cardArchetype">ARCHETYPE</div>
             </div>
+            <div class="ovr-badge"><div class="n" id="cardOvr">—</div><div class="l">OVR</div></div>
           </div>
 
           <div class="card-stats" id="cardStats"></div>
@@ -592,7 +596,8 @@
     ],
   };
 
-  const AVATAR_COLORS = ["#FFC72C","#FF7A1A","#7C4DFF","#F4EDDA","#4B1F91"];
+  const AVATAR_COLORS = ["#FFC72C","#FF7A1A","#6A3DF0","#F4EDDA","#4B1F91"];
+  const DARK_AVATAR_COLORS = ["#6A3DF0","#4B1F91"];
 
   /* ---------------- HELPERS ---------------- */
   function rand(min,max){ return Math.random()*(max-min)+min; }
@@ -712,8 +717,8 @@
   function wait(ms){
     if(skipRequested) return Promise.resolve();
     return new Promise(resolve=>{
-      currentResolveSkip = resolve;
       const t = setTimeout(()=>{ currentResolveSkip=null; resolve(); }, ms);
+      currentResolveSkip = function(){ clearTimeout(t); currentResolveSkip=null; resolve(); };
     });
   }
 
@@ -777,6 +782,7 @@
     sequence.classList.remove('active');
     result.classList.add('active');
     setPhase('COMPLETE');
+    document.getElementById('resultHeading').focus({preventScroll:false});
     document.getElementById('statusMsg').textContent = '';
   }
 
@@ -867,7 +873,9 @@
     avatar.textContent = initials;
     let hash = 0;
     for(let i=0;i<currentUsername.length;i++) hash = (hash*31 + currentUsername.charCodeAt(i)) % AVATAR_COLORS.length;
-    avatar.style.background = AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+    const avatarColor = AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+    avatar.style.background = avatarColor;
+    avatar.style.color = DARK_AVATAR_COLORS.includes(avatarColor) ? '#F4EDDA' : '#0B0B10';
 
     const statsWrap = document.getElementById('cardStats');
     statsWrap.innerHTML = '';
@@ -885,6 +893,8 @@
     tag.textContent = draw.rarity;
     tag.className = 'card-rarity-tag ' + rarityClass(draw.rarity);
   }
+
+  const CANONICAL_URL = 'https://meme-madness.netlify.app/';
 
   /* ---------------- ACTIONS ---------------- */
   const againBtn = document.getElementById('againBtn');
@@ -921,7 +931,7 @@
         `I just pulled ${draw.archetype.name} in the Meme Madness Player Draw.`,
         `${draw.ovr} OVR. Special ability: ${draw.abilityName} (${draw.rarity}).`,
         `What did you get?`,
-        window.location.href
+        CANONICAL_URL
       ];
       const text = lines.join('\n');
       const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
